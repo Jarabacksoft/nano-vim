@@ -185,7 +185,8 @@ Oba přepínače platí pouze v aktuálním procesu, bez konfiguračního soubor
 `:42`, `42G` a `42gg` přesunou kurzor na začátek řádku 42. Samotné `G` skočí
 na poslední řádek, `gg` na první. Číslo za koncem souboru skočí na poslední
 řádek; `:0` a čísla mimo rozsah typu integer se odmítnou. Počítané skoky fungují
-i při výběru. Čísla se neposouvají vodorovně a v příliš úzkém okně se skryjí.
+i při výběru. Dlouhé řádky se zobrazují po jedné obrazovkové řádce a při pohybu
+kurzoru se vodorovně posouvají. Čísla zůstávají na místě a v příliš úzkém okně se skryjí.
 
 ### Hledání, schránka a stav
 
@@ -249,6 +250,8 @@ Test balení ověřuje odmítnutí chybějících licenčních textů a umístě
 
 Jde o vybranou podmnožinu Vimu. Pozice a úpravy používají jednotlivé Unicode
 code pointy; složená emoji a kombinované znaky nejsou nedělitelné jednotky.
+Při vykreslení se vynechávají selektory textové a emoji podoby, spojovače a značka
+klávesy, které mohou změnit šířku znaku. Soubor tyto znaky zachovává.
 Šířky znaků podle knihovny se mohou lišit od konkrétního terminálu. Výběr zahrnuje
 oba konce. Schránka závisí na povolení OSC 52; editor schránku nečte ani nespouští
 externí pomocníky. Historie ukládá celé kopie bufferu, takže u velkých souborů
@@ -438,7 +441,8 @@ apply only to the current process, with no configuration file.
 `:42`, `42G`, and `42gg` jump to the beginning of line 42. Plain `G` goes to the
 last line and `gg` to the first. Out-of-file requests clamp to the last line;
 `:0` and integer overflow are rejected. Counted jumps extend Visual selections.
-The gutter stays fixed horizontally and disappears in excessively narrow windows.
+Long lines occupy a single screen row and scroll horizontally as the cursor
+moves. The gutter stays fixed and disappears in excessively narrow windows.
 
 ### Search, clipboard, and status
 
@@ -499,7 +503,9 @@ Packaging tests check rejection of missing license texts and the Homebrew Go lic
 ### Known limits
 
 This is a selected Vim subset. Cursor positions and edits use Unicode code points;
-complex emoji and combining sequences are not indivisible units. Library width rules
+complex emoji and combining sequences are not indivisible units. Rendering omits
+text and emoji presentation selectors, joiners, and the keycap mark, which can
+change the display width. The file retains these characters. Library width rules
 can differ from individual terminals. Selections include both endpoints. Clipboard
 support depends on OSC 52 policy; there is no clipboard reader or external helper.
 History stores full buffer snapshots, consuming memory on large files. Counted text

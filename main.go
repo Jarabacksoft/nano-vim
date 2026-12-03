@@ -118,11 +118,16 @@ func (v *view) draw(s tcell.Screen, e *editor) {
 		gutter = digits + 1
 	}
 	textWidth := w - gutter
+	cursorWidth := 1
+	if e.pos < len(e.text) && e.text[e.pos] != '\n' && e.text[e.pos] != '\t' {
+		_, width := displayRune(e.text[e.pos], col)
+		cursorWidth = min(textWidth, max(1, width))
+	}
 	if col < v.left {
 		v.left = col
 	}
-	if col >= v.left+textWidth {
-		v.left = col - textWidth + 1
+	if col+cursorWidth > v.left+textWidth {
+		v.left = col + cursorWidth - textWidth
 	}
 	a, b := e.anchor, e.pos
 	if a > b {
@@ -133,6 +138,7 @@ func (v *view) draw(s tcell.Screen, e *editor) {
 		b = e.end(b)
 	}
 	row, x := 0, 0
+	baseCell := -1
 	base := tcell.StyleDefault
 	selected := base.Reverse(true)
 	if gutter > 0 {
@@ -160,9 +166,13 @@ func (v *view) draw(s tcell.Screen, e *editor) {
 			}
 			row++
 			x = 0
+			baseCell = -1
 			continue
 		}
 		ch, width := displayRune(r, x)
+		if width > 0 {
+			baseCell = -1
+		}
 		style := base
 		if e.mode == "VISUAL" && i >= a && i <= b {
 			style = selected
@@ -170,9 +180,12 @@ func (v *view) draw(s tcell.Screen, e *editor) {
 		y := row - v.top
 		if y >= 0 && y < height && y < h {
 			if width == 0 {
-				if x-v.left > 0 {
-					main, comb, st, _ := s.GetContent(gutter+x-v.left-1, y)
-					s.SetContent(gutter+x-v.left-1, y, main, append(comb, ch), st)
+				// tcell derives the cell width from the base alone. A
+				// presentation selector, keycap or joiner can change it.
+				if baseCell >= 0 && unicode.Is(unicode.M, ch) &&
+					ch != '\ufe0e' && ch != '\ufe0f' && ch != '\u20e3' {
+					main, comb, st, _ := s.GetContent(baseCell, y)
+					s.SetContent(baseCell, y, main, append(comb, ch), st)
 				}
 			} else if r == '\t' {
 				for j := 0; j < width; j++ {
@@ -182,7 +195,8 @@ func (v *view) draw(s tcell.Screen, e *editor) {
 					}
 				}
 			} else if x-v.left >= 0 && x-v.left+width <= textWidth {
-				s.SetContent(gutter+x-v.left, y, ch, nil, style)
+				baseCell = gutter + x - v.left
+				s.SetContent(baseCell, y, ch, nil, style)
 			}
 		}
 		x += width

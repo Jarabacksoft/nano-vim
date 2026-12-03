@@ -95,6 +95,39 @@ os.read(int(sys.argv[4]), 1)
         os.close(self.master)
         os.close(self.slave)
 
+
+def check_long_line():
+    with tempfile.TemporaryDirectory() as directory:
+        filename = Path(directory) / "long.txt"
+        line = "a" * 300 + "XYZ界"
+        filename.write_text(line + "\nNEXT\n", encoding="utf-8")
+        s = Session(filename)
+        s.resize(14, 5)
+        start = len(s.output)
+        s.send("$")
+        assert "XYZ界".encode() in s.output[start:], s.output[start:]
+        assert b"\x1b[1;13H" in s.output[start:], s.output[start:]
+        start = len(s.output)
+        s.resize(10, 5)
+        assert "XYZ界".encode() in s.output[start:], s.output[start:]
+        assert b"\x1b[1;9H" in s.output[start:], s.output[start:]
+        start = len(s.output)
+        s.send("0")
+        assert b"NEXT" in s.output[start:], s.output[start:]
+        s.send("A!")
+        s.send("\x1b")
+        s.send(":wq\r")
+        s.finish()
+        assert filename.read_text(encoding="utf-8") == line + "!\nNEXT\n"
+    print("Long-line PTY check passed")
+
+
+if len(sys.argv) == 3 and sys.argv[1] == "long-line":
+    BINARY = sys.argv[2]
+    check_long_line()
+    sys.exit(0)
+
+
 with tempfile.TemporaryDirectory() as directory:
     filename = Path(directory) / "new file.txt"
     s = Session(filename)

@@ -222,6 +222,63 @@ func TestRenderer(t *testing.T) {
 		}
 	}
 }
+
+// Open a long line above another line, move to its wide final character and
+// resize. The gutter and following line stay put and the cursor's glyph fits.
+func TestRendererLongLine(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	e := newEditor("abcdefghij界\nnext")
+	v := view{}
+	keys(e, "$")
+	for _, step := range []struct{ width, cursor int }{{8, 6}, {6, 4}, {8, 4}} {
+		width := step.width
+		s.SetSize(width, 5)
+		v.draw(s, e)
+		x, y, visible := s.GetCursor()
+		if !visible || x != step.cursor || y != 0 {
+			t.Fatalf("width %d: cursor at %d,%d, visible %t", width, x, y, visible)
+		}
+		if r, _, _, cells := s.GetContent(x, y); r != '界' || cells != 2 {
+			t.Fatalf("width %d: glyph under cursor %q (%d cells)", width, r, cells)
+		}
+		if row := screenRow(s, 1, width); row != "2 "+strings.Repeat(" ", width-2) {
+			t.Fatalf("width %d: following row %q", width, row)
+		}
+	}
+	keys(e, "0")
+	v.draw(s, e)
+	if row := screenRow(s, 0, 8); row != "1 abcdef" {
+		t.Fatalf("beginning of line: %q", row)
+	}
+}
+
+func TestRendererCombiningAtMargin(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	s.SetSize(8, 5)
+	// Each row fills all six text cells. A combining accent belongs to the
+	// wide base; emoji presentation must not widen a one-cell base at the edge.
+	e := newEditor("abcd界\u0301more\nabcde❤\ufe0fmore\nnext")
+	v := view{}
+	v.draw(s, e)
+	if r, accents, _, width := s.GetContent(6, 0); r != '界' || string(accents) != "\u0301" || width != 2 {
+		t.Fatalf("wide base %q with accents %U and width %d", r, accents, width)
+	}
+	if r, accents, _, width := s.GetContent(7, 1); r != '❤' || len(accents) != 0 || width != 1 {
+		t.Fatalf("margin base %q with modifiers %U and width %d", r, accents, width)
+	}
+	if row := screenRow(s, 2, 8); row != "3 next  " {
+		t.Fatalf("following row: %q", row)
+	}
+}
+
 func FuzzKeys(f *testing.F) {
 	f.Add("abc\ndef", "cc\x1b3dd.u")
 	f.Add("", "ccx\x1b")
